@@ -26,7 +26,7 @@ export function HomePage() {
               <Skeleton key={i} className="aspect-[16/9] rounded-xl" />
             ))}
           </div>
-        ) : libraries.isError ? (
+        ) : libraries.isLoadingError ? (
           <ErrorNote error={libraries.error} onRetry={() => libraries.refetch()} />
         ) : libraries.data.length === 0 ? (
           <EmptyState>{t('home.empty')}</EmptyState>

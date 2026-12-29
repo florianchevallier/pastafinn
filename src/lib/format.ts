@@ -1,5 +1,6 @@
 import type { BaseItemDto, MediaStream } from '@jellyfin/sdk/lib/generated-client/models'
 import type { Lang } from './i18n'
+import { isForced, isSdh } from './match'
 
 const names = new Map<Lang, Intl.DisplayNames>()
 
@@ -67,8 +68,8 @@ export function describeStream(s: MediaStream, lang: Lang) {
 export function shortStream(s: MediaStream | undefined, lang: Lang, flags: { forced: string; sdh: string }) {
   if (!s) return null
   const name = languageName(s.Language, lang) ?? s.Title ?? `#${s.Index}`
-  if (s.IsForced) return `${name} (${flags.forced.toLowerCase()})`
-  return s.IsHearingImpaired ? `${name} (${flags.sdh})` : name
+  if (isForced(s)) return `${name} (${flags.forced.toLowerCase()})`
+  return isSdh(s) ? `${name} (${flags.sdh})` : name
 }
 
 export function episodeCode(ep: BaseItemDto) {

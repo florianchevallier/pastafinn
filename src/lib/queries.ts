@@ -14,8 +14,8 @@ export function useLibraries() {
   const { api, session } = useApi()
   return useQuery({
     queryKey: ['libraries', session.userId],
-    queryFn: async () => {
-      const { data } = await getUserViewApi(api).getUserViews({ userId: session.userId })
+    queryFn: async ({ signal }) => {
+      const { data } = await getUserViewApi(api).getUserViews({ userId: session.userId }, { signal })
       return (data.Items ?? []).filter((v) => v.CollectionType === 'tvshows' || v.CollectionType === 'movies' || !v.CollectionType)
     },
   })
@@ -56,13 +56,16 @@ export function useItem(itemId: string) {
   const { api, session } = useApi()
   return useQuery({
     queryKey: ['item', itemId],
-    queryFn: async () => {
-      const { data } = await getLibraryApi(api).getItems({
-        userId: session.userId,
-        ids: [itemId],
-        fields: [ItemFields.MediaSources, ItemFields.Overview],
-        enableUserData: true,
-      })
+    queryFn: async ({ signal }) => {
+      const { data } = await getLibraryApi(api).getItems(
+        {
+          userId: session.userId,
+          ids: [itemId],
+          fields: [ItemFields.MediaSources, ItemFields.Overview],
+          enableUserData: true,
+        },
+        { signal },
+      )
       const item = data.Items?.[0]
       if (!item) throw new Error('Item not found')
       return item
@@ -76,14 +79,17 @@ export function useEpisodes(seriesId: string | undefined) {
   return useQuery({
     queryKey: ['episodes', seriesId],
     enabled: !!seriesId,
-    queryFn: async () => {
-      const { data } = await getShowApi(api).getEpisodes({
-        seriesId: seriesId!,
-        userId: session.userId,
-        fields: [ItemFields.MediaSources],
-        enableUserData: true,
-        enableImages: false,
-      })
+    queryFn: async ({ signal }) => {
+      const { data } = await getShowApi(api).getEpisodes(
+        {
+          seriesId: seriesId!,
+          userId: session.userId,
+          fields: [ItemFields.MediaSources],
+          enableUserData: true,
+          enableImages: false,
+        },
+        { signal },
+      )
       return data.Items ?? []
     },
   })
@@ -93,6 +99,6 @@ export function useCurrentUser() {
   const { api } = useApi()
   return useQuery({
     queryKey: ['me'],
-    queryFn: async () => (await getUserApi(api).getCurrentUser()).data,
+    queryFn: async ({ signal }) => (await getUserApi(api).getCurrentUser({ signal })).data,
   })
 }

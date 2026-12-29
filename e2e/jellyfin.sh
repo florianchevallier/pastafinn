@@ -2,7 +2,7 @@
 # Disposable Jellyfin, used by the end-to-end tests and the README screenshots.
 # Usage: e2e/jellyfin.sh up | down
 #
-# By default it generates one test series (3 episodes, 2 audio + 2 subtitle tracks each).
+# By default it generates two test series of 3 episodes: one where every file has the same tracks, one where they differ.
 # Set MEDIA_DIR to serve a prepared folder instead (shows/ and optionally movies/ inside),
 # with EXPECTED_EPISODES set to its episode count.
 set -euo pipefail
@@ -16,7 +16,7 @@ SERVER_NAME="${JELLYFIN_SERVER_NAME:-}"
 # Inside the repo: macOS temp folders are not reliably shared with Docker Desktop's VM.
 DIR="$(cd "$(dirname "$0")" && pwd)/.data"
 MEDIA="${MEDIA_DIR:-$DIR/media}"
-EXPECTED="${EXPECTED_EPISODES:-3}"
+EXPECTED="${EXPECTED_EPISODES:-6}"
 URL="http://localhost:$PORT"
 JSON='Content-Type: application/json'
 
@@ -27,19 +27,34 @@ down() {
   rm -rf "$DIR"
 }
 
+# A 10 s file. Inputs to map: 0 picture, 1 and 2 sound, 3 English and 4 French subtitles.
+clip() { # path under shows/, ffmpeg output options…
+  local path="$1"
+  shift
+  docker run --rm -v "$DIR/media:/m" --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg "$IMAGE" -loglevel error -y \
+    -f lavfi -i testsrc=size=320x240:rate=10 -f lavfi -i sine=f=440 -f lavfi -i sine=f=880 -i /m/en.srt -i /m/fr.srt -t 10 \
+    -map 0 -c:v libx264 -preset ultrafast -c:a aac -c:s srt "$@" "/m/shows/$path"
+}
+
 test_media() {
-  local show="$DIR/media/shows/Test Show/Season 01"
-  mkdir -p "$show"
+  mkdir -p "$DIR/media/shows/Test Show/Season 01" "$DIR/media/shows/Mixed Show/Season 01"
   printf '1\n00:00:00,000 --> 00:00:09,000\nHello\n' >"$DIR/media/en.srt"
   printf '1\n00:00:00,000 --> 00:00:09,000\nBonjour\n' >"$DIR/media/fr.srt"
   for e in 1 2 3; do
-    docker run --rm -v "$DIR/media:/m" --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg "$IMAGE" -loglevel error -y \
-      -f lavfi -i testsrc=size=320x240:rate=10 -f lavfi -i sine=f=440 -f lavfi -i sine=f=880 -i /m/en.srt -i /m/fr.srt -t 10 \
-      -map 0 -map 1 -map 2 -map 3 -map 4 -c:v libx264 -preset ultrafast -c:a:0 aac -c:a:1 ac3 -c:s srt \
+    clip "Test Show/Season 01/Test Show - S01E0$e.mkv" -map 1 -map 2 -map 3 -map 4 -c:a:1 ac3 \
       -metadata:s:a:0 language=eng -metadata:s:a:0 title=English -metadata:s:a:1 language=fre -metadata:s:a:1 title=Français \
       -metadata:s:s:0 language=eng -metadata:s:s:1 language=fre -metadata:s:s:1 'title=Français complet' \
-      -disposition:a:0 default -disposition:s:0 0 "/m/shows/Test Show/Season 01/Test Show - S01E0$e.mkv"
+      -disposition:a:0 default -disposition:s:0 0
   done
+  # The reference, then a file without French audio that needs its subtitles, then one with the tracks in another order.
+  clip "Mixed Show/Season 01/Mixed Show - S01E01.mkv" -map 1 -map 2 -map 3 -map 4 \
+    -metadata:s:a:0 language=eng -metadata:s:a:1 language=fre -metadata:s:s:0 language=eng -metadata:s:s:1 language=fre \
+    -disposition:a:0 default -disposition:s:0 0
+  clip "Mixed Show/Season 01/Mixed Show - S01E02.mkv" -map 1 -map 4 \
+    -metadata:s:a:0 language=jpn -metadata:s:s:0 language=fre -disposition:a:0 default -disposition:s:0 default
+  clip "Mixed Show/Season 01/Mixed Show - S01E03.mkv" -map 1 -map 2 -map 4 -map 4 -map 3 \
+    -metadata:s:a:0 language=fre -metadata:s:a:1 language=eng -metadata:s:s:0 language=fre -metadata:s:s:0 title=Forced \
+    -metadata:s:s:1 language=fre -metadata:s:s:2 language=eng -disposition:a:0 0 -disposition:a:1 default -disposition:s:0 0
 }
 
 wait_for() { # url, expected status

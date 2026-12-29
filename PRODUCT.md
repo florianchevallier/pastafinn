@@ -30,7 +30,7 @@ A Jellyfin counterpart to PASTA (Plex), rewritten from scratch. It runs 100% in 
 - Sign in with the server URL plus username and password, or with Quick Connect.
 - Browse libraries, then series, seasons and episodes (movies too).
 - Show the audio and subtitle streams of a reference episode, with the currently remembered tracks highlighted.
-- Apply the chosen tracks to an episode, a season or a whole series. Tracks are matched across episodes by title, language and codec, with an optional keyword filter. Progress is shown and can be cancelled, then a summary is shown.
+- Apply the chosen tracks to an episode, a season or a whole series. Tracks are matched across episodes by title, language and codec, with an optional keyword filter. Either column can be left as is. Progress is shown and can be cancelled, then the result is read back from the server and summed up; it can be undone, or finished after a failure.
 - Write path: `POST /Sessions/Playing/Progress` with the current resume position, plus one `Stopped` at the end of a batch. The resume position is read from the server right before each write. Checked on Jellyfin 10.11.0 and 12.3.0. Items with unknown runtime are skipped.
 - The tracks only apply when the user's settings "Remember audio/subtitle selections" are enabled and the subtitle mode is not "None". The UI detects this and offers to fix it.
 - UI in English and French, chosen from the browser language with a manual switch.

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mayBeMixedContent } from './jellyfin'
 
 describe('mayBeMixedContent', () => {
@@ -14,4 +14,18 @@ describe('mayBeMixedContent', () => {
   it('never flags anything from an http page', () => {
     expect(mayBeMixedContent('http://192.168.1.10:8096', 'http:')).toBe(false)
   })
+})
+
+it('initializes the SDK without randomUUID on insecure HTTP origins', async () => {
+  const setItem = vi.fn()
+  vi.resetModules()
+  vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) })
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem })
+  try {
+    await import('./jellyfin')
+    expect(setItem).toHaveBeenCalledWith('pastafinn.device', expect.stringMatching(/^"[0-9a-f]{32}"$/))
+  } finally {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  }
 })

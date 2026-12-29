@@ -14,10 +14,7 @@ describe('matchStream', () => {
   })
 
   it('prefers title + language over a language-only hit', () => {
-    const eps = [
-      audio(1, { Language: 'fra', Title: 'Commentary', Codec: 'ac3' }),
-      audio(2, { Language: 'fra', Title: 'Français', Codec: 'aac' }),
-    ]
+    const eps = [audio(1, { Language: 'fra', Title: 'VF', Codec: 'ac3' }), audio(2, { Language: 'fra', Title: 'Français', Codec: 'aac' })]
     expect(matchStream(ref, eps)).toBe(2)
   })
 
@@ -55,5 +52,65 @@ describe('matchStream', () => {
     const eps = [sub(3, { Language: 'eng', Title: 'Full' }), sub(4, { Language: 'eng', Title: 'SDH' })]
     expect(matchStream(r, eps, 'sdh')).toBe(4)
     expect(matchStream(r, eps, 'nope')).toBeNull()
+  })
+
+  it('rejects different known languages even with identical titles', () => {
+    expect(matchStream(ref, [{ ...ref, Language: 'eng' }])).toBeNull()
+  })
+
+  it.each([
+    ['fre', 'fr'],
+    ['fra', 'fre'],
+    ['ger', 'deu'],
+    ['deu', 'de'],
+    ['bad_code', 'BAD_CODE'],
+  ])('matches %s with %s', (a, b) => {
+    expect(matchStream(audio(1, { Language: a }), [audio(2, { Language: b })])).toBe(2)
+  })
+
+  it('keeps invalid codes distinct', () => {
+    expect(matchStream(audio(1, { Language: 'bad_code' }), [audio(2, { Language: 'other_code' })])).toBeNull()
+  })
+
+  it('requires an equal nonempty title when only one language is known', () => {
+    const unknown = audio(3, { Language: 'und', Title: ' français ' })
+    expect(matchStream(ref, [unknown])).toBe(3)
+    expect(matchStream(unknown, [ref])).toBe(2)
+    expect(matchStream(ref, [audio(3, { Title: 'VF' })])).toBeNull()
+    expect(matchStream(audio(1, { Language: 'fr' }), [audio(2, {})])).toBeNull()
+    expect(matchStream(audio(1, {}), [audio(2, { Language: 'fr' })])).toBeNull()
+  })
+
+  it('requires equal titles, including empty ones, when both languages are unknown', () => {
+    const unknown = audio(1, { Language: ' UND ' })
+    expect(matchStream(unknown, [audio(2, { Language: '' })])).toBe(2)
+    expect(matchStream(unknown, [audio(2, { Title: 'VF' })])).toBeNull()
+    expect(matchStream({ ...unknown, Title: 'VF' }, [audio(2, { Title: 'VF' })])).toBe(2)
+  })
+
+  it('never swaps commentary and regular tracks', () => {
+    const commentary = audio(1, { Language: 'fr', Title: 'COMMENTAIRE' })
+    expect(matchStream(ref, [commentary])).toBeNull()
+    expect(matchStream(commentary, [ref])).toBeNull()
+  })
+
+  it('reads "forced" and "SDH" in the title when the file does not flag them', () => {
+    const full = sub(2, { Language: 'fr', Title: 'Français' })
+    expect(matchStream(full, [sub(2, { Language: 'fr', Title: 'Français (forcés)' })])).toBeNull()
+    expect(matchStream(full, [sub(2, { Language: 'fr', Title: 'French SDH' }), sub(3, { Language: 'fr', Title: 'French' })])).toBe(3)
+  })
+
+  it.each([
+    ['title over SDH', { Title: 'Full' }, { IsHearingImpaired: false }],
+    ['SDH over codec', { IsHearingImpaired: false }, { Codec: 'ass' }],
+    ['codec over external status', { Codec: 'ass' }, { IsExternal: false }],
+    ['external status over index', { IsExternal: false }, {}],
+  ] as const)('prefers %s', (_, weaker, stronger) => {
+    const track = sub(2, { Language: 'fr', Title: 'VF', IsHearingImpaired: true, Codec: 'srt', IsExternal: true })
+    const candidates = [
+      { ...track, ...weaker },
+      { ...track, ...stronger, Index: 3 },
+    ]
+    expect(matchStream(track, candidates)).toBe(3)
   })
 })

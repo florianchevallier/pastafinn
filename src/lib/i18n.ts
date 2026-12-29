@@ -47,6 +47,7 @@ const en = {
 
   'settings.remember': 'Jellyfin is set to forget track choices for your account, so the tracks you set here would be ignored.',
   'settings.subtitleModeNone': 'Your subtitle mode is “None”, so Jellyfin ignores remembered subtitle tracks.',
+  'settings.checkFailed': 'Could not check your Jellyfin settings.',
   'settings.fix': 'Fix my settings',
   'settings.fixed': 'Settings updated.',
   'settings.previousItem':
@@ -73,9 +74,20 @@ const en = {
   'menu.apply': 'Apply',
   'menu.applyN': 'Apply to {n} episodes',
   'menu.cancel': 'Cancel',
-  'menu.progress': 'Applying {done} / {total}',
-  'menu.summary': '{applied} applied · {unchanged} already set · {noMatch} without a match · {failed} failed',
-  'menu.cancelled': 'Stopped. Episodes already done keep their new tracks.',
+  'menu.keep': 'Leave as is',
+  'menu.keepHint': 'Each episode keeps its own',
+  'menu.referenceHint': 'Pick its tracks below. The same ones are then looked for in the other episodes.',
+  'menu.progress': 'In progress: {done} / {total}',
+  'menu.count': '{label}: {n}',
+  'menu.retry': 'Finish ({n} left)',
+  'menu.undo': 'Undo',
+  'menu.undone': 'Previous tracks are back.',
+  'menu.undoIncomplete': 'Undo is not complete: {episodes} still to put back.',
+  'menu.leave': 'Tracks are still being applied. Leave this page and stop here?',
+  'menu.toCheck': '{episodes} to check in the list',
+  'menu.stopped.cancelled': 'Stopped.',
+  'menu.stopped.network': 'Lost the connection to the server.',
+  'menu.stopped.kept': 'Episodes already done keep their new tracks.',
   'menu.noRuntime': 'Skipped: Jellyfin does not know this file’s duration yet.',
   'menu.nothingToDo': 'Already playing with these tracks. Pick other tracks above.',
 
@@ -84,7 +96,15 @@ const en = {
   'episodes.noMatch': 'No match',
   'episodes.noAudioMatch': 'No matching audio track here: it keeps its current one',
   'episodes.noSubtitleMatch': 'No matching subtitles here: it keeps its current ones',
+  'episodes.noMatchKept': 'No matching track here: nothing changes',
   'episodes.applied': 'Applied',
+  'episodes.versions': 'Several versions of this file: Jellyfin will only find these tracks in the first one',
+  'episodes.partial': 'Partly applied',
+  'episodes.notReached': 'Not done',
+  'episodes.unverified': 'Not verified',
+  'episodes.notKept': 'Not remembered',
+  'episodes.notKeptHint': 'Jellyfin did not remember these tracks: check the playback settings of your account',
+  'episodes.toCheck': 'To check ({n})',
   'episodes.unchanged': 'Already set',
   'episodes.failed': 'Failed',
   'episodes.skipped': 'Skipped',
@@ -141,6 +161,7 @@ const fr: Record<MessageKey, string> = {
 
   'settings.remember': 'Jellyfin est réglé pour oublier les choix de pistes de votre compte : les pistes choisies ici seraient ignorées.',
   'settings.subtitleModeNone': 'Votre mode de sous-titres est « Aucun » : Jellyfin ignore les sous-titres mémorisés.',
+  'settings.checkFailed': 'Impossible de vérifier vos réglages Jellyfin.',
   'settings.fix': 'Corriger mes réglages',
   'settings.fixed': 'Réglages mis à jour.',
   'settings.previousItem':
@@ -167,9 +188,20 @@ const fr: Record<MessageKey, string> = {
   'menu.apply': 'Appliquer',
   'menu.applyN': 'Appliquer à {n} épisodes',
   'menu.cancel': 'Annuler',
-  'menu.progress': 'Application {done} / {total}',
-  'menu.summary': '{applied} appliqués · {unchanged} déjà réglés · {noMatch} sans correspondance · {failed} en échec',
-  'menu.cancelled': 'Arrêté. Les épisodes déjà traités gardent leurs nouvelles pistes.',
+  'menu.keep': 'Ne pas modifier',
+  'menu.keepHint': 'Chaque épisode garde son choix actuel',
+  'menu.referenceHint': 'Choisissez ses pistes ci-dessous. Les mêmes sont ensuite cherchées dans les autres épisodes.',
+  'menu.progress': 'En cours : {done} / {total}',
+  'menu.count': '{label} : {n}',
+  'menu.retry': 'Terminer (reste {n})',
+  'menu.undo': 'Annuler ces changements',
+  'menu.undone': 'Les pistes précédentes sont rétablies.',
+  'menu.undoIncomplete': 'Annulation incomplète : {episodes} à rétablir.',
+  'menu.leave': 'L’application des pistes est en cours. Quitter cette page et s’arrêter là ?',
+  'menu.toCheck': '{episodes} à vérifier dans la liste',
+  'menu.stopped.cancelled': 'Arrêté.',
+  'menu.stopped.network': 'Connexion au serveur perdue.',
+  'menu.stopped.kept': 'Les épisodes déjà traités gardent leurs nouvelles pistes.',
   'menu.noRuntime': 'Ignoré : Jellyfin ne connaît pas encore la durée de ce fichier.',
   'menu.nothingToDo': 'Ces pistes sont déjà celles utilisées. Choisissez-en d’autres ci-dessus.',
 
@@ -178,7 +210,15 @@ const fr: Record<MessageKey, string> = {
   'episodes.noMatch': 'Aucune correspondance',
   'episodes.noAudioMatch': 'Pas de piste audio correspondante ici : il garde l’actuelle',
   'episodes.noSubtitleMatch': 'Pas de sous-titres correspondants ici : il garde les actuels',
+  'episodes.noMatchKept': 'Aucune piste correspondante ici : rien ne change',
   'episodes.applied': 'Appliqué',
+  'episodes.versions': 'Plusieurs versions de ce fichier : Jellyfin ne retrouvera ces pistes que dans la première',
+  'episodes.partial': 'Appliqué en partie',
+  'episodes.notReached': 'Non traité',
+  'episodes.unverified': 'Non vérifié',
+  'episodes.notKept': 'Non retenu',
+  'episodes.notKeptHint': 'Jellyfin n’a pas retenu ces pistes : vérifiez les réglages de lecture de votre compte',
+  'episodes.toCheck': 'À vérifier ({n})',
   'episodes.unchanged': 'Déjà réglé',
   'episodes.failed': 'Échec',
   'episodes.skipped': 'Ignoré',
@@ -217,7 +257,9 @@ function setLang(lang: Lang) {
 }
 
 function translate(lang: Lang, key: MessageKey, vars?: Record<string, string | number>) {
-  return dicts[lang][key].replace(/\{(\w+)\}/g, (_, k: string) => String(vars?.[k] ?? `{${k}}`))
+  const text = dicts[lang][key].replace(/\{(\w+)\}/g, (_, k: string) => String(vars?.[k] ?? `{${k}}`))
+  // French punctuation is preceded by a space that must not wrap.
+  return lang === 'fr' ? text.replace(/ ([:;?!»›])/g, '\u00a0$1').replace('« ', '«\u00a0') : text
 }
 
 export function useI18n() {

@@ -261,7 +261,7 @@ async function main() {
     await page.screenshot({ path: `${TMP}/title.png`, fullPage: true })
 
     await page.getByRole('button', { name: /^Apply to/ }).click()
-    await page.getByText(/applied ·/).waitFor()
+    await page.getByText(/^Applied: /).waitFor()
     await page.waitForTimeout(400)
     await page.evaluate(() => scrollTo(0, 0))
     await page.waitForTimeout(300)
@@ -290,7 +290,7 @@ async function main() {
     await glide(rec, rec.getByText('Whole series'))
     await rec.waitForTimeout(800)
     await glide(rec, rec.getByRole('button', { name: /^Apply to/ }))
-    await rec.getByText(/applied ·/).waitFor()
+    await rec.getByText(/^Applied: /).waitFor()
     await rec.waitForTimeout(2200)
     const video = await rec.video()?.path()
     await recording.close()

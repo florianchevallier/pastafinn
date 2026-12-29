@@ -35,8 +35,10 @@ Jellyfin remembers your track choice **per episode**. PastaFinn lets you make th
 ## Features
 
 - **The whole series in one click.** Apply to one episode, one season or every episode, movies too.
-- **Smart matching.** Files differ from one episode to the next, so tracks are matched by title, language, codec and flags, not by position. Forced subtitles never stand in for full ones, and the reverse.
-- **No surprises.** A preview lists what each episode will get _before_ you apply, flags the episodes with no matching track, and a summary tells you what happened.
+- **Smart matching.** Files differ from one episode to the next, so tracks are matched by language, title, codec and flags, not by position. A track tagged with another language, a commentary or forced subtitles never stand in for the one you picked.
+- **Only what you want.** Change the audio and leave the subtitles as they are, or the reverse.
+- **No surprises.** A preview lists what each episode will get _before_ you apply, and _To check_ narrows it down to the episodes that lack a track. Afterwards, PastaFinn reads the tracks back from the server and tells you if Jellyfin did not keep them.
+- **Undo and resume.** Put the previous tracks back in one click. If the connection drops halfway, finish the rest when it is back.
 - **Watch history untouched.** Watched state, play counts and resume points stay exactly as they were. This is covered by an end-to-end test against a real Jellyfin.
 - **Private by design.** A static page: your browser talks to your Jellyfin server and nothing else. No backend, no account, no analytics.
 - **Works the way you do.** Keyboard and screen-reader friendly, fine on a phone, English and French.
@@ -190,6 +192,14 @@ Each person signs in with their own Jellyfin account and sets their own tracks: 
 <summary><b>An episode shows "No match".</b></summary>
 
 That file has no track resembling the one you picked: a different language, or only forced subtitles where you chose full ones. It keeps its current tracks. Pick that episode as the reference to choose its tracks by hand, or use the keyword filter.
+
+If you turned the subtitles off, they also stay as they are in the episodes that lack the audio you picked: they may be all you understand there.
+</details>
+
+<details>
+<summary><b>I have several versions of the same file (1080p, 4K…).</b></summary>
+
+Jellyfin remembers track _numbers_, one pair per episode or movie, and uses them for every version. If the versions do not list their tracks in the same order, the right tracks for the first one are wrong for the others. PastaFinn sets the first version and warns you when the others differ.
 </details>
 
 <details>
@@ -213,7 +223,7 @@ npm run dev          # http://localhost:5173
 | `npm run format`      | Applies Biome fixes and formatting                                              |
 | `npm run build`       | Production build in `dist/`                                                     |
 
-The end-to-end test signs in, applies tracks to a whole series, and checks on the server that the tracks were remembered while watched state, play counts and resume points did not move, including for an episode watched elsewhere while the page was open. `JELLYFIN_IMAGE=jellyfin/jellyfin:10.11.0 npm run e2e` runs it against another version, and `E2E_KEEP=1` leaves the server running.
+The end-to-end tests apply tracks to whole series and check on the server that they were remembered while watched state, play counts and resume points did not move, including for an episode watched elsewhere while the page was open. They also cover files with different tracks, undo, a lost connection, leaving mid-way, an expired session and switching accounts. `JELLYFIN_IMAGE=jellyfin/jellyfin:10.11.0 npm run e2e` runs it against another version, and `E2E_KEEP=1` leaves the server running.
 
 <details>
 <summary>Project layout</summary>
@@ -223,7 +233,7 @@ src/
   lib/jellyfin.ts    session, sign-in, and the write path (rememberTracks)
   lib/match.ts       how a track is found again in another episode
   lib/plan.ts        what applying a choice does to each episode (preview)
-  lib/batch.ts       the apply loop: sequential, cancellable, one final stop
+  lib/batch.ts       the apply loop: sequential, cancellable, checked on the server, undoable
   routes/            sign-in, libraries, library, title page
   components/        the track menu, episode list, settings banner…
 e2e/                 Playwright spec and the disposable Jellyfin script

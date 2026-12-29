@@ -4,7 +4,7 @@ import { Loader2, TriangleAlert } from 'lucide-react'
 import { ErrorNote } from '@/components/States'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
-import { useApi } from '@/lib/jellyfin'
+import { getSession, useApi } from '@/lib/jellyfin'
 import { useCurrentUser } from '@/lib/queries'
 
 /** Warns when the account's settings would make Jellyfin ignore remembered tracks, and fixes them. */
@@ -17,25 +17,30 @@ export function SettingsBanner() {
 
   const fix = useMutation({
     mutationFn: async () => {
-      await getUserApi(api).updateUserConfiguration({
-        userId: session.userId,
-        userConfiguration: {
-          ...config,
-          RememberAudioSelections: true,
-          RememberSubtitleSelections: true,
-          SubtitleMode: config?.SubtitleMode === 'None' ? 'Default' : config?.SubtitleMode,
-        },
-      })
-      await queryClient.invalidateQueries({ queryKey: ['me'] })
-      await queryClient.invalidateQueries({ queryKey: ['episodes'] })
-      await queryClient.invalidateQueries({ queryKey: ['item'] })
+      const users = getUserApi(api)
+      const { data } = await users.getCurrentUser()
+      if (session !== getSession()) return
+      const fresh = data.Configuration
+      if (!fresh) throw new Error(t('settings.checkFailed'))
+      const changes = {
+        ...(fresh.RememberAudioSelections === false && { RememberAudioSelections: true }),
+        ...(fresh.RememberSubtitleSelections === false && { RememberSubtitleSelections: true }),
+        ...(fresh.SubtitleMode === 'None' && { SubtitleMode: 'Default' as const }),
+      }
+      if (Object.keys(changes).length) {
+        await users.updateUserConfiguration({ userId: session.userId, userConfiguration: { ...fresh, ...changes } })
+      }
+      if (session !== getSession()) return
+      await Promise.all(['me', 'episodes', 'item'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
     },
   })
 
-  if (!config) return null
+  if (me.isPending) return null
+  const checkError = (me.isError || !config) && <ErrorNote error={new Error(t('settings.checkFailed'))} onRetry={() => me.refetch()} />
+  if (!config) return checkError
   const forgets = config.RememberAudioSelections === false || config.RememberSubtitleSelections === false
   const subsOff = config.SubtitleMode === 'None'
-  if (!forgets && !subsOff) return null
+  if (!forgets && !subsOff) return checkError
 
   return (
     <div
@@ -46,6 +51,7 @@ export function SettingsBanner() {
       <div className="flex-1 space-y-1">
         {forgets && <p>{t('settings.remember')}</p>}
         {subsOff && <p>{t('settings.subtitleModeNone')}</p>}
+        {checkError}
         {fix.isError && <ErrorNote error={fix.error} />}
       </div>
       <Button variant="outline" onClick={() => fix.mutate()} disabled={fix.isPending}>

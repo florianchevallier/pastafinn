@@ -49,14 +49,15 @@ export function TitleGrid({ libraryId, q }: { libraryId?: string; q: string }) {
   const items = useLibraryItems(libraryId, q)
   const sentinel = useRef<HTMLDivElement>(null)
 
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = items
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = items
   useEffect(() => {
     const el = sentinel.current
-    if (!el || !hasNextPage) return
+    // After a failed page, wait for "Try again" instead of asking in a loop.
+    if (!el || !hasNextPage || isFetchNextPageError) return
     const io = new IntersectionObserver(([e]) => e.isIntersecting && !isFetchingNextPage && fetchNextPage(), { rootMargin: '800px' })
     io.observe(el)
     return () => io.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
 
   const all = items.data?.pages.flatMap((p) => p.Items ?? []) ?? []
 
@@ -71,7 +72,7 @@ export function TitleGrid({ libraryId, q }: { libraryId?: string; q: string }) {
         ))}
       </PosterGrid>
     )
-  if (items.isError) return <ErrorNote error={items.error} onRetry={() => items.refetch()} />
+  if (items.isLoadingError) return <ErrorNote error={items.error} onRetry={() => items.refetch()} />
   if (all.length === 0) return <EmptyState>{q ? t('library.noResults', { q }) : t('library.empty')}</EmptyState>
   return (
     <>
@@ -81,6 +82,7 @@ export function TitleGrid({ libraryId, q }: { libraryId?: string; q: string }) {
         ))}
       </PosterGrid>
       <div ref={sentinel} className="flex justify-center py-8">
+        {isFetchNextPageError && !isFetchingNextPage && <ErrorNote error={items.error} onRetry={() => fetchNextPage()} />}
         {isFetchingNextPage && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t('common.loading')} />}
       </div>
     </>

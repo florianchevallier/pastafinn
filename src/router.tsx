@@ -9,7 +9,11 @@ const rootRoute = createRootRoute({ component: Outlet })
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
-  validateSearch: (s: Record<string, unknown>): { expired?: boolean } => (s.expired ? { expired: true } : {}),
+  validateSearch: (s: Record<string, unknown>): { expired?: boolean; returnTo?: string } => ({
+    expired: s.expired === true,
+    returnTo:
+      typeof s.returnTo === 'string' && /^\/(?:(?:library|title)\/[\w-]+)?(?:\?[^#\\]*)?$/.test(s.returnTo) ? s.returnTo : undefined,
+  }),
   beforeLoad: () => {
     if (getSession()) throw redirect({ to: '/' })
   },
@@ -19,8 +23,8 @@ const loginRoute = createRoute({
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
-  beforeLoad: () => {
-    if (!getSession()) throw redirect({ to: '/login' })
+  beforeLoad: ({ location }) => {
+    if (!getSession()) throw redirect({ to: '/login', search: { returnTo: location.href } })
   },
   component: AppShell,
   errorComponent: RouteError,

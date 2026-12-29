@@ -128,6 +128,7 @@ function ServerStep({ onFound }: { onFound: (s: Server) => void }) {
 
 function SignIn({ server, onBack }: { server: Server; onBack: () => void }) {
   const { t } = useI18n()
+  const [attempt, setAttempt] = useState(0)
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-2">
@@ -146,7 +147,7 @@ function SignIn({ server, onBack }: { server: Server; onBack: () => void }) {
           <PasswordForm server={server} />
         </TabsContent>
         <TabsContent value="qc" className="pt-4">
-          <QuickConnect server={server} />
+          <QuickConnect key={attempt} server={server} onRetry={() => setAttempt(attempt + 1)} />
         </TabsContent>
       </Tabs>
     </div>
@@ -156,6 +157,7 @@ function SignIn({ server, onBack }: { server: Server; onBack: () => void }) {
 function PasswordForm({ server }: { server: Server }) {
   const { t } = useI18n()
   const navigate = useNavigate()
+  const { returnTo } = useSearch({ from: '/login' })
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -167,7 +169,7 @@ function PasswordForm({ server }: { server: Server }) {
     setError(null)
     try {
       await signInWithPassword(server.url, server.name, username.trim(), password)
-      void navigate({ to: '/' })
+      void navigate({ href: returnTo ?? '/', replace: true })
     } catch (err) {
       setError(err)
       setBusy(false)
@@ -209,9 +211,10 @@ function PasswordForm({ server }: { server: Server }) {
   )
 }
 
-function QuickConnect({ server }: { server: Server }) {
+function QuickConnect({ server, onRetry }: { server: Server; onRetry: () => void }) {
   const { t } = useI18n()
   const navigate = useNavigate()
+  const { returnTo } = useSearch({ from: '/login' })
   const [state, setState] = useState<{ code?: string; disabled?: boolean; error?: unknown }>({})
 
   useEffect(() => {
@@ -221,14 +224,14 @@ function QuickConnect({ server }: { server: Server }) {
         if (!qc) return setState({ disabled: true })
         setState({ code: qc.code })
         await qc.done
-        if (!controller.signal.aborted) void navigate({ to: '/' })
+        if (!controller.signal.aborted) void navigate({ href: returnTo ?? '/', replace: true })
       })
       .catch((error) => !controller.signal.aborted && setState({ error }))
     return () => controller.abort()
-  }, [server, navigate])
+  }, [server, navigate, returnTo])
 
   if (state.disabled) return <p className="text-sm text-muted-foreground">{t('login.qcDisabled')}</p>
-  if (state.error) return <ErrorNote error={state.error} />
+  if (state.error) return <ErrorNote error={state.error} onRetry={onRetry} />
   return (
     <div className="space-y-4">
       <p className="text-sm text-pretty text-muted-foreground">{t('login.qcHelp')}</p>

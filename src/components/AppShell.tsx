@@ -1,4 +1,4 @@
-import { Link, Outlet, useNavigate } from '@tanstack/react-router'
+import { Link, Outlet } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
 import { LangSwitch } from '@/components/LangSwitch'
 import { Wordmark } from '@/components/Logo'
@@ -10,7 +10,6 @@ import { signOut, useSession } from '@/lib/jellyfin'
 export function AppShell() {
   const { t } = useI18n()
   const session = useSession()
-  const navigate = useNavigate()
 
   // Signed out (or token expired): render nothing while the redirect to /login happens,
   // so pages never run without an API client.
@@ -30,15 +29,7 @@ export function AppShell() {
             <LangSwitch />
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('common.signOut')}
-                  onClick={async () => {
-                    await signOut()
-                    void navigate({ to: '/login' })
-                  }}
-                >
+                <Button variant="ghost" size="icon" aria-label={t('common.signOut')} onClick={signOut}>
                   <LogOut />
                 </Button>
               </TooltipTrigger>

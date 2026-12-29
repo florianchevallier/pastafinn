@@ -30,7 +30,7 @@ function read<T>(key: string): T | null {
 function deviceId() {
   let id = read<string>(DEVICE_KEY)
   if (!id) {
-    id = crypto.randomUUID()
+    id = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
     try {
       localStorage.setItem(DEVICE_KEY, JSON.stringify(id))
     } catch {
@@ -49,9 +49,14 @@ const jellyfin = new Jellyfin({
 
 let session: Session | null = read<Session>(SESSION_KEY)
 let api: Api | null = session ? jellyfin.createApi(session.serverUrl, session.accessToken) : null
-const listeners = new Set<() => void>()
+const listeners = new Set<(expired: boolean) => void>()
 
-export function setSession(next: Session | null) {
+export function subscribeSession(listener: (expired: boolean) => void) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function setSession(next: Session | null, expired = false) {
   session = next
   api = next ? jellyfin.createApi(next.serverUrl, next.accessToken) : null
   try {
@@ -60,19 +65,17 @@ export function setSession(next: Session | null) {
   } catch {
     // session lives in memory only
   }
-  for (const l of listeners) l()
+  for (const listener of listeners) listener(expired)
 }
 
 export const getSession = () => session
 
 export function useSession() {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb)
-      return () => listeners.delete(cb)
-    },
-    () => session,
-  )
+  return useSyncExternalStore(subscribeSession, getSession)
+}
+
+export function expireSession() {
+  if (session) setSession(null, true)
 }
 
 /** The API bound to the current session. Only call from signed-in screens. */
@@ -82,12 +85,12 @@ export function useApi(): { api: Api; session: Session } {
   return { api, session: s }
 }
 
-export async function signOut() {
+export function signOut() {
   const current = api
   setSession(null)
   // best effort: revoke the token server-side
   if (current)
-    await getSessionApi(current)
+    void getSessionApi(current)
       .reportSessionEnded()
       .catch(() => {})
 }
@@ -144,18 +147,23 @@ export async function signInWithPassword(serverUrl: string, serverName: string, 
 /** Starts Quick Connect; returns the code to show and a poller that resolves once approved. */
 export async function startQuickConnect(serverUrl: string, serverName: string, signal: AbortSignal) {
   const auth = getAuthenticationApi(jellyfin.createApi(serverUrl))
-  const { data: enabled } = await auth.getQuickConnectEnabled()
+  const { data: enabled } = await auth.getQuickConnectEnabled({ signal })
   if (!enabled) return null
-  const { data } = await auth.initiateQuickConnect()
+  const { data } = await auth.initiateQuickConnect({ signal })
   const secret = data.Secret!
   const done = (async () => {
     while (!signal.aborted) {
       await new Promise((r) => setTimeout(r, 2500))
-      const { data: state } = await auth.getQuickConnectState({ secret }, { signal })
-      if (state.Authenticated) {
-        const { data: result } = await auth.authenticateWithQuickConnect({ quickConnectDto: { Secret: secret } })
-        setSession(toSession(serverUrl, serverName, result))
+      if (signal.aborted) return
+      try {
+        const { data: state } = await auth.getQuickConnectState({ secret }, { signal })
+        if (!state.Authenticated) continue
+        const { data: result } = await auth.authenticateWithQuickConnect({ quickConnectDto: { Secret: secret } }, { signal })
+        if (!signal.aborted) setSession(toSession(serverUrl, serverName, result))
         return
+      } catch (error) {
+        if (isAxiosError(error) && (!error.response || error.response.status >= 500)) continue
+        throw error
       }
     }
   })()
@@ -164,12 +172,15 @@ export async function startQuickConnect(serverUrl: string, serverName: string, s
 
 // --- writing tracks ----------------------------------------------------------
 
+/** Leaves time for a server to wake its disks up; without a limit, a silent server would freeze the batch. */
+const LIMIT = { timeout: 30_000 }
+
 /**
  * The item's resume position as the server has it right now. Read just before each write:
  * the page's copy can be hours old, and sending it back would rewind or overwrite a newer resume point.
  */
 async function resumePosition(api: Api, item: BaseItemDto) {
-  const { data } = await getUserDataApi(api).getItemUserData({ itemId: item.Id! })
+  const { data } = await getUserDataApi(api).getItemUserData({ itemId: item.Id! }, LIMIT)
   return data.PlaybackPositionTicks ?? 0
 }
 
@@ -180,29 +191,37 @@ async function resumePosition(api: Api, item: BaseItemDto) {
  * (and Jellyfin 10.10/10.11 only save a check-in that carries a position).
  */
 export async function rememberTracks(api: Api, item: BaseItemDto, audioIndex: number | null, subtitleIndex: number) {
-  await getSessionApi(api).reportPlaybackProgress({
-    playbackProgressInfo: {
-      ItemId: item.Id!,
-      MediaSourceId: item.MediaSources?.[0]?.Id ?? item.Id!,
-      AudioStreamIndex: audioIndex,
-      SubtitleStreamIndex: subtitleIndex,
-      PositionTicks: await resumePosition(api, item),
-      IsPaused: true,
-      CanSeek: false,
+  const PositionTicks = await resumePosition(api, item)
+  await getSessionApi(api).reportPlaybackProgress(
+    {
+      playbackProgressInfo: {
+        ItemId: item.Id!,
+        MediaSourceId: item.MediaSources?.[0]?.Id ?? item.Id!,
+        AudioStreamIndex: audioIndex,
+        SubtitleStreamIndex: subtitleIndex,
+        PositionTicks,
+        IsPaused: true,
+        CanSeek: false,
+      },
     },
-  })
+    LIMIT,
+  )
 }
 
 /** Clears the "now playing" entry our check-ins leave on the session. */
 export async function endCheckIns(api: Api, item: BaseItemDto) {
-  await getSessionApi(api).reportPlaybackStopped({
-    playbackStopInfo: {
-      ItemId: item.Id!,
-      MediaSourceId: item.MediaSources?.[0]?.Id ?? item.Id!,
-      // Never omit: a stop without position marks the item as watched.
-      PositionTicks: await resumePosition(api, item),
+  const PositionTicks = await resumePosition(api, item)
+  await getSessionApi(api).reportPlaybackStopped(
+    {
+      playbackStopInfo: {
+        ItemId: item.Id!,
+        MediaSourceId: item.MediaSources?.[0]?.Id ?? item.Id!,
+        // Never omit: a stop without position marks the item as watched.
+        PositionTicks,
+      },
     },
-  })
+    LIMIT,
+  )
 }
 
 // --- images ------------------------------------------------------------------
