@@ -1,6 +1,6 @@
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useLoaderData, useNavigate, useSearch } from '@tanstack/react-router'
 import { ArrowLeft, Loader2, ShieldCheck } from 'lucide-react'
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import { LangSwitch } from '@/components/LangSwitch'
 import { DiscMark } from '@/components/Logo'
 import { ErrorNote } from '@/components/States'
@@ -35,8 +35,38 @@ type Server = { url: string; name: string }
 export function LoginPage() {
   const { t } = useI18n()
   const { expired } = useSearch({ from: '/login' })
-  const [server, setServer] = useState<Server | null>(null)
+  const configured = useLoaderData({ from: '/login' })
+  const [server, setServer] = useState<Server | null>(configured.server)
 
+  return (
+    <LoginLayout>
+      {expired && (!server || configured.server) && <p className="mb-4 text-sm text-warning">{t('error.sessionExpired')}</p>}
+
+      {server ? (
+        // An installation meant for one server has no other to offer.
+        <SignIn server={server} onBack={configured.address ? undefined : () => setServer(null)} />
+      ) : (
+        <ServerStep initialAddress={configured.address || lastServer()} initialNotFound={!!configured.address} onFound={setServer} />
+      )}
+    </LoginLayout>
+  )
+}
+
+/** While the configured server is being reached. */
+export function LoginPending() {
+  const { t } = useI18n()
+  return (
+    <LoginLayout>
+      <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" aria-hidden />
+        {t('login.connecting')}
+      </p>
+    </LoginLayout>
+  )
+}
+
+function LoginLayout({ children }: { children: ReactNode }) {
+  const { t } = useI18n()
   return (
     <div className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-12">
       {/* the disc, huge and quiet, behind the menu */}
@@ -54,9 +84,7 @@ export function LoginPage() {
           <p className="mt-2 text-pretty text-muted-foreground">{t('app.tagline')}</p>
         </div>
 
-        {expired && !server && <p className="mb-4 text-sm text-warning">{t('error.sessionExpired')}</p>}
-
-        {server ? <SignIn server={server} onBack={() => setServer(null)} /> : <ServerStep onFound={setServer} />}
+        {children}
 
         <p className="mt-10 flex gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="size-4 shrink-0" aria-hidden />
@@ -67,12 +95,21 @@ export function LoginPage() {
   )
 }
 
-function ServerStep({ onFound }: { onFound: (s: Server) => void }) {
+function ServerStep({
+  initialAddress,
+  initialNotFound,
+  onFound,
+}: {
+  initialAddress: string
+  /** The configured server did not answer: say so from the start. */
+  initialNotFound: boolean
+  onFound: (s: Server) => void
+}) {
   const { t } = useI18n()
-  const [address, setAddress] = useState(lastServer)
+  const [address, setAddress] = useState(initialAddress)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const [notFound, setNotFound] = useState(false)
+  const [notFound, setNotFound] = useState(initialNotFound)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -126,17 +163,19 @@ function ServerStep({ onFound }: { onFound: (s: Server) => void }) {
   )
 }
 
-function SignIn({ server, onBack }: { server: Server; onBack: () => void }) {
+function SignIn({ server, onBack }: { server: Server; onBack?: () => void }) {
   const { t } = useI18n()
   const [attempt, setAttempt] = useState(0)
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="truncate text-lg font-medium">{t('login.signInTo', { server: server.name })}</h2>
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeft aria-hidden />
-          {t('login.change')}
-        </Button>
+        {onBack && (
+          <Button variant="ghost" size="sm" onClick={onBack}>
+            <ArrowLeft aria-hidden />
+            {t('login.change')}
+          </Button>
+        )}
       </div>
       <Tabs defaultValue="password">
         <TabsList className="w-full">

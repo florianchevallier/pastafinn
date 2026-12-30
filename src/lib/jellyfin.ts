@@ -120,6 +120,18 @@ export function mayBeMixedContent(address: string, pageProtocol = location.proto
 
 // --- auth ------------------------------------------------------------------
 
+/** The server this installation is meant for (`config.json`, or JELLYFIN_URL with Docker), or '' to ask for one. */
+export async function configuredServer(): Promise<string> {
+  try {
+    const response = await fetch('config.json', { cache: 'no-cache' })
+    if (!response.ok) return ''
+    const { jellyfinUrl } = await response.json()
+    return typeof jellyfinUrl === 'string' ? jellyfinUrl.trim() : ''
+  } catch {
+    return ''
+  }
+}
+
 /** Resolves user input ("my.server:8096") to a reachable server, or null. */
 export async function findServer(input: string) {
   const candidates = await jellyfin.discovery.getRecommendedServerCandidates(input.trim())

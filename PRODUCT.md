@@ -27,7 +27,7 @@ A Jellyfin counterpart to PASTA (Plex), rewritten from scratch. It runs 100% in 
 
 ## Capabilities and Constraints
 
-- Sign in with the server URL plus username and password, or with Quick Connect.
+- Sign in with the server URL plus username and password, or with Quick Connect. The server URL can be set once for the installation (`JELLYFIN_URL` or `config.json`).
 - Browse libraries, then series, seasons and episodes (movies too).
 - Show the audio and subtitle streams of a reference episode, with the currently remembered tracks highlighted.
 - Apply the chosen tracks to an episode, a season or a whole series. Tracks are matched across episodes by title, language and codec, with an optional keyword filter. Either column can be left as is. Progress is shown and can be cancelled, then the result is read back from the server and summed up; it can be undone, or finished after a failure.

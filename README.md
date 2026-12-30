@@ -90,6 +90,8 @@ services:
     container_name: pastafinn
     ports:
       - "8087:8080"
+    environment:
+      JELLYFIN_URL: https://jellyfin.example.com # optional, see "Set your server once"
     restart: unless-stopped
 ```
 
@@ -102,6 +104,15 @@ git clone https://github.com/florianchevallier/pastafinn.git && cd pastafinn
 npm ci && npm run build
 # serve dist/ from nginx, Caddy, Apache, a NAS… at any path
 ```
+
+### Set your server once
+
+By default, PastaFinn asks for the address of your Jellyfin. Give it one, and everyone goes straight to the username and password:
+
+- **Docker:** `JELLYFIN_URL`, for example `docker run -e JELLYFIN_URL=https://jellyfin.example.com …`
+- **Any web server:** `"jellyfinUrl"` in `config.json`, next to `index.html`.
+
+This is the address your _browser_ uses, not a Docker-internal name like `http://jellyfin:8096`. If that server does not answer, the address form comes back.
 
 > [!IMPORTANT]
 > Browsers block an **HTTPS** page from calling an **HTTP** server. If your Jellyfin is plain HTTP (for example `http://192.168.1.10:8096`), serve PastaFinn over HTTP too, or put both behind the same HTTPS reverse proxy. PastaFinn detects this case and explains it on the sign-in screen.

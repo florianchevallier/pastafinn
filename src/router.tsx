@@ -1,8 +1,8 @@
 import { createHashHistory, createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect } from '@tanstack/react-router'
 import { AppShell } from '@/components/AppShell'
 import { RouteError } from '@/components/States'
-import { getSession } from '@/lib/jellyfin'
-import { LoginPage } from '@/routes/LoginPage'
+import { configuredServer, findServer, getSession } from '@/lib/jellyfin'
+import { LoginPage, LoginPending } from '@/routes/LoginPage'
 
 const rootRoute = createRootRoute({ component: Outlet })
 
@@ -17,6 +17,13 @@ const loginRoute = createRoute({
   beforeLoad: () => {
     if (getSession()) throw redirect({ to: '/' })
   },
+  loader: async () => {
+    const address = await configuredServer()
+    // Out of reach: the page falls back to the address form, filled in.
+    return { address, server: address ? await findServer(address).catch(() => null) : null }
+  },
+  pendingMs: 200,
+  pendingComponent: LoginPending,
   component: LoginPage,
 })
 

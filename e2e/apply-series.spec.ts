@@ -259,3 +259,22 @@ test('never shows one account the tracks of another', async ({ page, request }) 
   await openSeries(page, 'Mixed Show')
   await expect(subtitleMenu(page).getByRole('radio', { name: /^Off/ })).toBeChecked()
 })
+
+test('goes straight to the sign-in form of a configured server', async ({ page }) => {
+  await page.route('**/config.json', (route) => route.fulfill({ json: { jellyfinUrl: JELLYFIN } }))
+  await page.goto('/')
+  await page.getByLabel('Username').fill('e2e')
+  await expect(page.getByRole('button', { name: 'Change server' })).toBeHidden()
+  await page.getByRole('textbox', { name: 'Password' }).fill('e2e')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Libraries' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByLabel('Username')).toBeVisible()
+})
+
+test('falls back to the address form when the configured server does not answer', async ({ page }) => {
+  await page.route('**/config.json', (route) => route.fulfill({ json: { jellyfinUrl: 'http://localhost:9' } }))
+  await page.goto('/')
+  await expect(page.getByText('No Jellyfin server answered at this address.')).toBeVisible()
+  await expect(page.getByLabel('Server address')).toHaveValue('http://localhost:9')
+})
